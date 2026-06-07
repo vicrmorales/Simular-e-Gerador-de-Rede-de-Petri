@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Petri Net Editor — ST/Ladder Generator</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#1a1a2e;--panel:#16213e;--panel2:#0f3460;
+  --accent:#e94560;--text:#eaeaea;--text2:#a0a0c0;
+  --border:#2a2a4a;--place-s:#4a9eff;--trans-s:#b44aff;
+  --ok:#4aff88;--warn:#ffd700;--err:#ff4444;--sel:#ff6b35;
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden;user-select:none}
+
+/* ── Header ── */
+.hdr{background:var(--panel2);padding:6px 14px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);flex-shrink:0}
+.hdr h1{font-size:14px;font-weight:700;color:var(--accent);letter-spacing:1px;white-space:nowrap}
+.mode-wrap{display:flex;background:var(--bg);border-radius:6px;padding:3px;gap:3px}
+.mode-btn{padding:3px 10px;border:none;border-radius:4px;cursor:pointer;font-size:11px;font-weight:600;background:transparent;color:var(--text2);transition:all .2s}
+.mode-btn.active{background:var(--accent);color:#fff}
+.sp{flex:1}
+.hbtn{padding:4px 10px;border:1px solid var(--border);border-radius:4px;background:var(--panel);color:var(--text);cursor:pointer;font-size:11px;transition:all .2s;white-space:nowrap}
+.hbtn:hover{border-color:var(--accent);color:var(--accent)}
+.hbtn.danger{color:var(--err)}
+.hbtn.danger:hover{border-color:var(--err)}
+
+/* ── Main ── */
+.main{display:flex;flex:1;overflow:hidden}
+
+/* ── Toolbar ── */
+.tb{width:58px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:3px;flex-shrink:0}
+.tbtn{width:46px;height:46px;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--text2);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;gap:2px;transition:all .2s;position:relative}
+.tbtn svg{width:18px;height:18px}
+.tbtn:hover{border-color:var(--accent);color:var(--text)}
+.tbtn.active{border-color:var(--accent);background:rgba(233,69,96,.15);color:var(--accent)}
+.tsep{width:36px;height:1px;background:var(--border);margin:2px 0}
+.tlbl{font-size:8.5px;text-transform:uppercase;letter-spacing:.4px}
+
+/* ── Canvas ── */
+.cv-wrap{flex:1;position:relative;overflow:hidden;background:var(--bg);background-image:radial-gradient(circle,#2a2a4a 1px,transparent 1px);background-size:22px 22px}
+#svg{width:100%;height:100%}
+#svg.cur-select{cursor:default}
+#svg.cur-place,#svg.cur-transition{cursor:crosshair}
+#svg.cur-arc,#svg.cur-inhibitor{cursor:cell}
+#svg.cur-delete{cursor:no-drop}
+
+.legend{position:absolute;bottom:8px;left:8px;background:rgba(15,52,96,.92);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:10px;color:var(--text2);pointer-events:none;line-height:1.8}
+
+/* ── Right panel ── */
+.rp{width:250px;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden}
+.ph{padding:8px 12px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text2);border-bottom:1px solid var(--border);background:var(--panel2)}
+.pc{flex:1;overflow-y:auto;padding:10px}
+.pg{margin-bottom:12px}
+.pl{font-size:10px;color:var(--text2);margin-bottom:3px;display:block}
+.pi{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:5px 7px;font-size:12px;transition:border-color .2s}
+.pi:focus{outline:none;border-color:var(--accent)}
+.pi[type=number]{width:75px}
+textarea.pi{height:52px;resize:vertical;font-family:'Cascadia Code','Fira Code',monospace;font-size:11px}
+.pbtn{width:100%;padding:6px;border:1px solid var(--accent);border-radius:4px;background:transparent;color:var(--accent);cursor:pointer;font-size:11px;font-weight:600;transition:all .2s;margin-bottom:4px}
+.pbtn:hover{background:var(--accent);color:#fff}
+.pbtn.danger{border-color:var(--err);color:var(--err)}
+.pbtn.danger:hover{background:var(--err);color:#fff}
+.cswatch{display:inline-block;width:18px;height:18px;border-radius:50%;cursor:pointer;border:2px solid transparent;margin:2px;vertical-align:middle;transition:all .2s}
+.cswatch:hover{transform:scale(1.2)}
+.cswatch.on{border-color:#fff;transform:scale(1.25)}
+
+/* ── Sim panel ── */
+.simp{border-top:1px solid var(--border);padding:10px;background:var(--panel2)}
+.simctrl{display:flex;gap:5px;margin-bottom:6px}
+.sbtn{flex:1;padding:5px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);cursor:pointer;font-size:11px;transition:all .2s}
+.sbtn:hover{border-color:var(--panel2)}
+.sbtn.play{border-color:var(--ok);color:var(--ok)}
+.sbtn.play:hover{background:var(--ok);color:#000}
+.sbtn.stopb{border-color:var(--accent);color:var(--accent)}
+.sbtn.stopb:hover{background:var(--accent);color:#fff}
+.sprow{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text2)}
+.sprow input{flex:1;accent-color:var(--accent)}
+#sim-st{font-size:10px;color:var(--text2);margin-top:5px}
+
+/* ── Analysis ── */
+.anp{border-top:1px solid var(--border);padding:10px}
+.ares{font-size:10px;padding:3px 0;display:flex;align-items:flex-start;gap:5px}
+.adot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:3px}
+.aok{background:var(--ok)}.awn{background:var(--warn)}.aer{background:var(--err)}
+
+/* ── Code output ── */
+.code-area{height:210px;background:var(--panel);border-top:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+.ctabs{display:flex;border-bottom:1px solid var(--border);background:var(--panel2);align-items:center}
+.ctab{padding:5px 14px;cursor:pointer;font-size:11px;font-weight:600;color:var(--text2);border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap}
+.ctab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.cta{margin-left:auto;display:flex;gap:5px;padding:3px 10px;align-items:center}
+.cabtn{padding:3px 9px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text2);cursor:pointer;font-size:10px;transition:all .2s}
+.cabtn:hover{border-color:var(--accent);color:var(--accent)}
+.cabtn.gen{border-color:#4a9eff;color:#4a9eff}
+.cabtn.gen:hover{background:#4a9eff;color:#000}
+select.csel{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:2px 5px;border-radius:4px;font-size:10px}
+.cout{flex:1;background:#0d1117;font-family:'Cascadia Code','Fira Code','Courier New',monospace;font-size:11px;color:#c9d1d9;padding:8px 12px;overflow:auto;white-space:pre;line-height:1.5}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:220px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--panel2);border:1px solid var(--accent);color:var(--text);padding:6px 14px;border-radius:5px;font-size:12px;opacity:0;transition:all .25s;z-index:900;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── Context menu ── */
+.ctxm{position:fixed;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:4px;z-index:800;min-width:150px;box-shadow:0 4px 20px rgba(0,0,0,.5);display:none}
+.cxi{padding:6px 11px;font-size:11px;cursor:pointer;border-radius:3px;transition:background .15s}
+.cxi:hover{background:var(--panel2);color:var(--accent)}
+.cxsep{height:1px;background:var(--border);margin:3px 0}
+
+/* ── Arc drawing hint ── */
+#arc-hint{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(233,69,96,.9);color:#fff;padding:4px 12px;border-radius:20px;font-size:11px;display:none;pointer-events:none}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <h1>⬡ PETRI NET EDITOR</h1>
+  <div class="mode-wrap">
+    <button class="mode-btn active" id="btn-cls" onclick="setMode('classic')">Clássica</button>
+    <button class="mode-btn" id="btn-col" onclick="setMode('colored')">Colorida</button>
+  </div>
+  <div class="sp"></div>
+  <button class="hbtn" onclick="resetSim()">↺ Reset</button>
+  <button class="hbtn" onclick="analyzeNet()">🔍 Analisar</button>
+  <button class="hbtn" onclick="saveNet()">💾 Salvar</button>
+  <button class="hbtn" onclick="document.getElementById('fi').click()">📂 Carregar</button>
+  <button class="hbtn" onclick="exportSVG()">🖼 SVG</button>
+  <button class="hbtn" onclick="exportPNG()">🖼 PNG</button>
+  <button class="hbtn danger" onclick="clearAll()">🗑 Limpar</button>
+</div>
+
+<div class="main">
+
+  <!-- Toolbar -->
+  <div class="tb">
+    <button class="tbtn active" id="tool-select" onclick="setTool('select')" title="Selecionar/Mover (V)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 1l16 12-7 1-4 8z"/></svg>
+      <span class="tlbl">Mover</span>
+    </button>
+    <button class="tbtn" id="tool-place" onclick="setTool('place')" title="Lugar (P)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>
+      <span class="tlbl">Lugar</span>
+    </button>
+    <button class="tbtn" id="tool-transition" onclick="setTool('transition')" title="Transição (T)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="10" rx="1"/></svg>
+      <span class="tlbl">Trans.</span>
+    </button>
+    <button class="tbtn" id="tool-arc" onclick="setTool('arc')" title="Arco (A)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="4" x2="20" y2="20"/><polyline points="14,20 20,20 20,14"/></svg>
+      <span class="tlbl">Arco</span>
+    </button>
+    <button class="tbtn" id="tool-inhibitor" onclick="setTool('inhibitor')" title="Arco Inibidor (I)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="4" x2="17" y2="17"/><circle cx="20" cy="20" r="3"/></svg>
+      <span class="tlbl">Inibid.</span>
+    </button>
+    <div class="tsep"></div>
+    <button class="tbtn" id="tool-delete" onclick="setTool('delete')" title="Deletar (Del)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14H6L5,6"/><path d="M10,11v6M14,11v6"/></svg>
+      <span class="tlbl">Delete</span>
+    </button>
+  </div>
+
+  <!-- Canvas -->
+  <div class="cv-wrap" id="cvwrap">
+    <svg id="svg" class="cur-select">
+      <defs>
+        <marker id="arr" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+          <polygon points="0 0, 9 3.5, 0 7" fill="#888"/>
+        </marker>
+        <marker id="arr-en" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+          <polygon points="0 0, 9 3.5, 0 7" fill="#4aff88"/>
+        </marker>
+        <marker id="arr-sel" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+          <polygon points="0 0, 9 3.5, 0 7" fill="#ff6b35"/>
+        </marker>
+        <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="3" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <g id="vp">
+        <g id="arc-layer"></g>
+        <g id="el-layer"></g>
+      </g>
+      <line id="tmp-arc" stroke="#e94560" stroke-width="1.5" stroke-dasharray="6,4" opacity="0" pointer-events="none"/>
+    </svg>
+    <div id="arc-hint">Clique no elemento destino — ESC para cancelar</div>
+    <div class="legend">
+      ○ Lugar &nbsp;□ Transição &nbsp;<span style="color:var(--ok)">□</span> Habilitada<br>
+      Scroll: zoom · Drag vazio: pan · Del: deletar
+    </div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="rp">
+    <div class="ph">Propriedades</div>
+    <div class="pc" id="pc">
+      <div style="color:var(--text2);font-size:11px;margin-top:24px;text-align:center;line-height:1.8">
+        Selecione um elemento<br>para editar propriedades
+      </div>
+    </div>
+
+    <div class="simp">
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text2);margin-bottom:8px">Simulação</div>
+      <div class="simctrl">
+        <button class="sbtn" onclick="stepSim()" title="Um passo aleatório">⏭ Passo</button>
+        <button class="sbtn play" id="playbtn" onclick="togglePlay()">▶ Play</button>
+        <button class="sbtn stopb" onclick="resetSim()">⏹ Reset</button>
+      </div>
+      <div class="sprow">
+        <span>Lento</span>
+        <input type="range" id="spd" min="100" max="2000" value="800" step="50" oninput="A.sim.speed=+this.value">
+        <span>Rápido</span>
+      </div>
+      <div id="sim-st">Pronto para simular</div>
+    </div>
+
+    <div class="anp" id="anp">
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--text2);margin-bottom:6px">Análise</div>
+      <div id="ares" style="color:var(--text2);font-size:10px">
+        Clique em "Analisar" para verificar propriedades da rede.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Code -->
+<div class="code-area">
+  <div class="ctabs">
+    <div class="ctab active" id="tab-st" onclick="setCodeTab('st')">Structured Text (ST)</div>
+    <div class="ctab" id="tab-lad" onclick="setCodeTab('ladder')">Ladder (LAD)</div>
+    <div class="cta">
+      <select class="csel" id="plc-tgt">
+        <option value="generic">IEC 61131-3 Genérico</option>
+        <option value="codesys">CODESYS</option>
+        <option value="siemens">Siemens SCL/LAD</option>
+      </select>
+      <button class="cabtn gen" onclick="genCode()">⚡ Gerar Código</button>
+      <button class="cabtn" onclick="copyCode()">⎘ Copiar</button>
+    </div>
+  </div>
+  <div class="cout" id="cout">(* Clique em "Gerar Código" para gerar ST ou Ladder a partir da rede de Petri *)</div>
+</div>
+
+<!-- Context menu -->
+<div class="ctxm" id="ctxm">
+  <div class="cxi" id="cx-add" onclick="cxAddTok()">+ Token</div>
+  <div class="cxi" id="cx-rem" onclick="cxRemTok()">− Token</div>
+  <div class="cxsep" id="cx-s1"></div>
+  <div class="cxi" id="cx-fire" onclick="cxFire()">▶ Disparar</div>
+  <div class="cxsep"></div>
+  <div class="cxi" onclick="cxDel()" style="color:var(--err)">✕ Deletar</div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="fi" accept=".json" style="display:none" onchange="loadFile(event)">
+
+<script>
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+const A = {
+  mode: 'classic',
+  tool: 'select',
+  places: [],
+  transitions: [],
+  arcs: [],
+  sel: null,           // {id, type}
+  arcDraw: {on:false, srcId:null, srcType:null},
+  vp: {x:0, y:0, s:1},
+  drag: {on:false, id:null, type:null, mx0:0, my0:0, ex0:0, ey0:0},
+  pan: {on:false, mx0:0, my0:0, vx0:0, vy0:0, moved:false},
+  sim: {on:false, speed:800, timer:null, step:0},
+  ctx: {id:null, type:null},
+  codeTab: 'st',
+  nid: 1,
+  COLORS: ['#ff4757','#ffa502','#2ed573','#1e90ff','#a29bfe','#fd79a8','#00cec9','#fdcb6e']
+};
+
+// ─────────────────────────────────────────────
+// UTILS
+// ─────────────────────────────────────────────
+const svg = document.getElementById('svg');
+const vp  = document.getElementById('vp');
+const NS  = 'http://www.w3.org/2000/svg';
+
+function uid(prefix){ return prefix + (A.nid++); }
+
+function mk(tag, attrs={}, text=null){
+  const el = document.createElementNS(NS, tag);
+  for(const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if(text !== null) el.textContent = text;
+  return el;
+}
+
+function svgPt(cx, cy){
+  const r = svg.getBoundingClientRect();
+  return {
+    x: (cx - r.left - A.vp.x) / A.vp.s,
+    y: (cy - r.top  - A.vp.y) / A.vp.s
+  };
+}
+
+function toScreen(x, y){
+  const r = svg.getBoundingClientRect();
+  return { x: x * A.vp.s + A.vp.x + r.left,
+           y: y * A.vp.s + A.vp.y + r.top };
+}
+
+function getEl(id){
+  return A.places.find(p=>p.id===id) || A.transitions.find(t=>t.id===id);
+}
+
+function toast(msg, ms=2200){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._to);
+  t._to = setTimeout(()=>t.classList.remove('show'), ms);
+}
+
+function applyVP(){
+  vp.setAttribute('transform', `translate(${A.vp.x},${A.vp.y}) scale(${A.vp.s})`);
+}
+
+// ─────────────────────────────────────────────
+// MODELS
+// ─────────────────────────────────────────────
+function mkPlace(x,y){
+  const id = uid('P');
+  return {type:'place', id, x, y, r:32, name:id,
+          tokens:0, initialTokens:0, capacity:0,
+          colorTokens:{}};
+}
+function mkTrans(x,y){
+  const id = uid('T');
+  return {type:'transition', id, x, y, w:68, h:34, name:id,
+          guard:'', action:'', enabled:false};
+}
+function mkArc(src,tgt,inhibitor=false){
+  return {type:'arc', id:uid('A'), source:src, target:tgt, weight:1, inhibitor};
+}
+
+// ─────────────────────────────────────────────
+// MODE / TOOL
+// ─────────────────────────────────────────────
+function setMode(m){
+  A.mode = m;
+  document.getElementById('btn-cls').classList.toggle('active', m==='classic');
+  document.getElementById('btn-col').classList.toggle('active', m==='colored');
+  renderAll();
+  toast(m==='classic' ? 'Modo Clássico' : 'Modo Colorido');
+}
+
+function setTool(t){
+  A.tool = t;
+  cancelArcDraw();
+  document.querySelectorAll('.tbtn').forEach(b=>b.classList.remove('active'));
+  const b = document.getElementById('tool-'+t);
+  if(b) b.classList.add('active');
+  svg.className.baseVal = 'cur-'+t;
+  if(t==='select') return;
+  deselect();
+}
+
+// ─────────────────────────────────────────────
+// RENDERING
+// ─────────────────────────────────────────────
+function renderAll(){
+  renderArcs();
+  renderEls();
+}
+
+function renderEls(){
+  const layer = document.getElementById('el-layer');
+  layer.innerHTML = '';
+  A.places.forEach(p => drawPlace(p, layer));
+  A.transitions.forEach(t => drawTrans(t, layer));
+}
+
+function renderArcs(){
+  const layer = document.getElementById('arc-layer');
+  layer.innerHTML = '';
+  A.arcs.forEach(a => drawArc(a, layer));
+}
+
+// ── Place ──
+function drawPlace(p, layer){
+  const sel = A.sel && A.sel.id === p.id;
+  const g = mk('g', {id:'g-'+p.id, transform:`translate(${p.x},${p.y})`});
+  g.style.cursor = 'pointer';
+
+  if(sel){
+    g.appendChild(mk('circle',{r:p.r+6, fill:'none', stroke:'#ff6b35',
+      'stroke-width':'2', 'stroke-dasharray':'5,3'}));
+  }
+
+  const circ = mk('circle',{r:p.r, fill:'#1e3a5f',
+    stroke: sel ? '#ff6b35' : '#4a9eff', 'stroke-width': sel ? '3':'2'});
+  if(p.tokens > 0 && A.sim.on) circ.setAttribute('filter','url(#glow)');
+  g.appendChild(circ);
+
+  drawTokens(g, p);
+
+  g.appendChild(mk('text',{y:p.r+14,'text-anchor':'middle',
+    fill:'#c0c0e0','font-size':'11','font-family':'Segoe UI,system-ui'}, p.name));
+
+  if(p.capacity > 0){
+    g.appendChild(mk('text',{x:p.r-2,y:-p.r+2,'text-anchor':'end',
+      fill:'#ffd700','font-size':'9'}, 'K='+p.capacity));
+  }
+
+  attachElEvents(g, p.id, 'place');
+  layer.appendChild(g);
+}
+
+function drawTokens(g, p){
+  if(A.mode === 'colored'){
+    drawColoredTokens(g, p); return;
+  }
+  const n = p.tokens;
+  if(n === 0) return;
+  if(n === 1){
+    g.appendChild(mk('circle',{r:'7', fill:'#ffd700', filter:'url(#glow)'}));
+  } else if(n <= 6){
+    const r2 = Math.min(14, p.r * 0.45);
+    for(let i=0;i<n;i++){
+      const a = (i/n)*Math.PI*2 - Math.PI/2;
+      g.appendChild(mk('circle',{cx:r2*Math.cos(a), cy:r2*Math.sin(a),
+        r:'5', fill:'#ffd700'}));
+    }
+  } else {
+    g.appendChild(mk('text',{'text-anchor':'middle','dominant-baseline':'middle',
+      fill:'#ffd700','font-size':'15','font-weight':'bold'}, String(n)));
+  }
+}
+
+function drawColoredTokens(g, p){
+  const entries = Object.entries(p.colorTokens || {});
+  if(entries.length === 0){
+    drawTokens_classic_fallback(g, p); return;
+  }
+  let idx = 0, total = entries.reduce((s,[,v])=>s+v,0);
+  entries.forEach(([col, cnt])=>{
+    for(let i=0;i<cnt;i++){
+      const a = (idx/total)*Math.PI*2 - Math.PI/2;
+      const rr = Math.min(13, p.r*0.42);
+      const cx = total===1 ? 0 : rr*Math.cos(a);
+      const cy = total===1 ? 0 : rr*Math.sin(a);
+      g.appendChild(mk('circle',{cx, cy, r: total===1?'7':'5',
+        fill:col, filter:'url(#glow)'}));
+      idx++;
+    }
+  });
+}
+
+function drawTokens_classic_fallback(g, p){
+  // colored mode but no color tokens — use classic
+  const n = p.tokens;
+  if(n===0) return;
+  g.appendChild(mk('text',{'text-anchor':'middle','dominant-baseline':'middle',
+    fill:'#ffd700','font-size':'14','font-weight':'bold'}, String(n)));
+}
+
+// ── Transition ──
+function drawTrans(t, layer){
+  const sel = A.sel && A.sel.id === t.id;
+  const hw = t.w/2, hh = t.h/2;
+  const g = mk('g',{id:'g-'+t.id, transform:`translate(${t.x},${t.y})`});
+  g.style.cursor = 'pointer';
+
+  if(sel){
+    g.appendChild(mk('rect',{x:-hw-5,y:-hh-5,width:t.w+10,height:t.h+10,rx:'3',
+      fill:'none', stroke:'#ff6b35','stroke-width':'1.5','stroke-dasharray':'4,3'}));
+  }
+
+  const stroke = sel ? '#ff6b35' : t.enabled ? '#4aff88' : '#b44aff';
+  const rect = mk('rect',{x:-hw,y:-hh,width:t.w,height:t.h,rx:'2',
+    fill:'#2d1f3d', stroke, 'stroke-width': t.enabled ? '3':'2'});
+  if(t.enabled) rect.setAttribute('filter','url(#glow)');
+  g.appendChild(rect);
+
+  g.appendChild(mk('text',{'text-anchor':'middle','dominant-baseline':'middle',
+    fill: t.enabled ? '#4aff88' : '#d0d0ff',
+    'font-size':'11','font-weight':'600','font-family':'Segoe UI,system-ui'}, t.name));
+
+  if(t.guard){
+    g.appendChild(mk('text',{y:-hh-6,'text-anchor':'middle',
+      fill:'#ffd700','font-size':'9'},
+      '[' + t.guard.substring(0,14) + (t.guard.length>14?'…':'') + ']'));
+  }
+  if(t.action){
+    g.appendChild(mk('text',{y:hh+12,'text-anchor':'middle',
+      fill:'#a0ffa0','font-size':'9'},
+      '{' + t.action.substring(0,14) + (t.action.length>14?'…':'') + '}'));
+  }
+
+  attachElEvents(g, t.id, 'transition');
+  layer.appendChild(g);
+}
+
+// ── Arc ──
+function drawArc(arc, layer){
+  const src = getEl(arc.source), tgt = getEl(arc.target);
+  if(!src || !tgt) return;
+
+  const sel = A.sel && A.sel.id === arc.id;
+  const enabled = tgt.type === 'transition' && tgt.enabled;
+  const stroke = sel ? '#ff6b35' : enabled ? '#4aff88' : '#6a7a9a';
+  const marker = sel ? 'arr-sel' : enabled ? 'arr-en' : 'arr';
+
+  const {x1,y1,x2,y2} = arcEndpoints(src,tgt);
+  const g = mk('g',{id:'g-'+arc.id});
+
+  // Fat invisible hit area
+  const hit = mk('line',{x1,y1,x2,y2,stroke:'transparent','stroke-width':'14',cursor:'pointer'});
+  hit.addEventListener('click', e=>{ e.stopPropagation(); selectEl(arc.id,'arc'); });
+  hit.addEventListener('contextmenu', e=>{ e.preventDefault(); e.stopPropagation(); showCtx(e,arc.id,'arc'); });
+  g.appendChild(hit);
+
+  if(arc.inhibitor){
+    g.appendChild(mk('line',{x1,y1,x2,y2,stroke,  'stroke-width':'1.5'}));
+    const angle = Math.atan2(y2-y1,x2-x1);
+    const ecx = x2 - 9*Math.cos(angle), ecy = y2 - 9*Math.sin(angle);
+    g.appendChild(mk('circle',{cx:ecx,cy:ecy,r:'5',fill:'none',stroke,'stroke-width':'1.5'}));
+  } else {
+    g.appendChild(mk('line',{x1,y1,x2,y2,stroke,'stroke-width':'1.5',
+      'marker-end':`url(#${marker})`}));
+  }
+
+  if(arc.weight > 1){
+    const mx=(x1+x2)/2, my=(y1+y2)/2;
+    g.appendChild(mk('rect',{x:mx-8,y:my-8,width:16,height:14,rx:'3',fill:'#0f3460'}));
+    g.appendChild(mk('text',{x:mx,y:my+1,'text-anchor':'middle','dominant-baseline':'middle',
+      fill:'#ffd700','font-size':'11','font-weight':'bold'}, String(arc.weight)));
+  }
+
+  layer.insertBefore(g, layer.firstChild);
+}
+
+// ── Arc geometry ──
+function borderPt(el, fx, fy){
+  if(el.type === 'place'){
+    const a = Math.atan2(fy-el.y, fx-el.x);
+    return {x: el.x + el.r*Math.cos(a), y: el.y + el.r*Math.sin(a)};
+  }
+  const hw=el.w/2, hh=el.h/2;
+  const dx=fx-el.x, dy=fy-el.y;
+  const ax=Math.abs(dx), ay=Math.abs(dy);
+  if(ax<0.001 && ay<0.001) return {x:el.x,y:el.y};
+  if(ax*hh >= ay*hw){
+    const s=dx>=0?1:-1;
+    return {x:el.x+s*hw, y:el.y+(ax>0?dy*hw/ax:0)};
+  }
+  const s=dy>=0?1:-1;
+  return {x:el.x+(ay>0?dx*hh/ay:0), y:el.y+s*hh};
+}
+
+function arcEndpoints(src,tgt){
+  const {x:x2,y:y2} = borderPt(tgt, src.x, src.y);
+  const {x:x1,y:y1} = borderPt(src, tgt.x, tgt.y);
+  return {x1,y1,x2,y2};
+}
+
+// ─────────────────────────────────────────────
+// ELEMENT EVENTS
+// ─────────────────────────────────────────────
+function attachElEvents(g, id, type){
+  g.addEventListener('mousedown', e=>{
+    if(e.button !== 0) return;
+    e.stopPropagation();
+
+    if(A.tool === 'delete'){ deleteEl(id,type); return; }
+
+    if(A.tool === 'arc' || A.tool === 'inhibitor'){
+      handleArcClick(id, type); return;
+    }
+
+    if(A.tool === 'select'){
+      selectEl(id, type);
+      const el = getEl(id);
+      if(el){
+        A.drag = {on:true, id, type,
+          mx0:e.clientX, my0:e.clientY, ex0:el.x, ey0:el.y};
+      }
+    }
+  });
+
+  g.addEventListener('contextmenu', e=>{
+    e.preventDefault(); e.stopPropagation();
+    showCtx(e, id, type);
+  });
+
+  g.addEventListener('dblclick', e=>{
+    e.stopPropagation();
+    if(type==='transition') fireTrans(id, true);
+    if(type==='place'){
+      const p=A.places.find(pl=>pl.id===id);
+      if(p){ p.tokens++; updateEnabled(); renderAll(); showProps(id,type); }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+// SELECTION
+// ─────────────────────────────────────────────
+function selectEl(id, type){
+  A.sel = {id, type};
+  renderAll();
+  showProps(id, type);
+}
+
+function deselect(){
+  A.sel = null;
+  document.getElementById('pc').innerHTML =
+    '<div style="color:var(--text2);font-size:11px;margin-top:24px;text-align:center;line-height:1.8">Selecione um elemento<br>para editar propriedades</div>';
+  renderAll();
+}
+
+// ─────────────────────────────────────────────
+// PROPERTIES PANEL
+// ─────────────────────────────────────────────
+function showProps(id, type){
+  const pc = document.getElementById('pc');
+  if(type === 'place'){
+    const p = A.places.find(x=>x.id===id);
+    if(!p) return;
+    const colorUI = A.mode==='colored' ? `
+      <div class="pg">
+        <label class="pl">Tokens por cor</label>
+        <div>${A.COLORS.map(c=>`<span class="cswatch" style="background:${c}" onclick="pickColor('${id}','${c}')"></span>`).join('')}</div>
+        <div id="ctoks" style="margin-top:6px;font-size:10px;color:var(--text2)">${
+          Object.entries(p.colorTokens||{}).map(([c,n])=>
+            `<div style="display:flex;align-items:center;gap:5px;margin:2px 0">
+              <span style="background:${c};width:9px;height:9px;border-radius:50%;display:inline-block"></span>
+              <input type="number" min="0" value="${n}" style="width:46px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:2px 4px;border-radius:3px;font-size:11px"
+                onchange="setColorTok('${id}','${c}',this.value)">
+            </div>`
+          ).join('')
+        }</div>
+      </div>` : '';
+
+    pc.innerHTML = `
+      <div class="pg"><label class="pl">ID</label>
+        <input class="pi" value="${p.id}" readonly style="opacity:.5"></div>
+      <div class="pg"><label class="pl">Nome</label>
+        <input class="pi" value="${p.name}" oninput="setProp('${id}','place','name',this.value)"></div>
+      <div class="pg"><label class="pl">Tokens iniciais</label>
+        <input class="pi" type="number" min="0" value="${p.initialTokens}"
+          oninput="setProp('${id}','place','initialTokens',+this.value);setProp('${id}','place','tokens',+this.value)"></div>
+      <div class="pg"><label class="pl">Tokens atuais</label>
+        <input class="pi" type="number" min="0" value="${p.tokens}" id="curtok-${id}"
+          oninput="setProp('${id}','place','tokens',+this.value)"></div>
+      <div class="pg"><label class="pl">Capacidade (0=ilimitada)</label>
+        <input class="pi" type="number" min="0" value="${p.capacity}"
+          oninput="setProp('${id}','place','capacity',+this.value)"></div>
+      ${colorUI}
+      <button class="pbtn danger" onclick="deleteEl('${id}','place')">✕ Deletar Lugar</button>`;
+
+  } else if(type === 'transition'){
+    const t = A.transitions.find(x=>x.id===id);
+    if(!t) return;
+    pc.innerHTML = `
+      <div class="pg"><label class="pl">ID</label>
+        <input class="pi" value="${t.id}" readonly style="opacity:.5"></div>
+      <div class="pg"><label class="pl">Nome</label>
+        <input class="pi" value="${t.name}" oninput="setProp('${id}','transition','name',this.value)"></div>
+      <div class="pg"><label class="pl">Guarda (condição extra)</label>
+        <textarea class="pi" placeholder="ex: sensor1 AND NOT sensor2"
+          oninput="setProp('${id}','transition','guard',this.value)">${t.guard}</textarea></div>
+      <div class="pg"><label class="pl">Ação (ao disparar)</label>
+        <textarea class="pi" placeholder="ex: output1 := TRUE;"
+          oninput="setProp('${id}','transition','action',this.value)">${t.action}</textarea></div>
+      <button class="pbtn" onclick="fireTrans('${id}',true)">▶ Disparar manualmente</button>
+      <button class="pbtn danger" onclick="deleteEl('${id}','transition')">✕ Deletar Transição</button>`;
+
+  } else if(type === 'arc'){
+    const arc = A.arcs.find(x=>x.id===id);
+    if(!arc) return;
+    const s = getEl(arc.source), tt = getEl(arc.target);
+    pc.innerHTML = `
+      <div class="pg"><label class="pl">ID</label>
+        <input class="pi" value="${arc.id}" readonly style="opacity:.5"></div>
+      <div class="pg"><label class="pl">Conexão</label>
+        <input class="pi" value="${s?.name||arc.source} → ${tt?.name||arc.target}" readonly style="opacity:.5"></div>
+      <div class="pg"><label class="pl">Tipo</label>
+        <input class="pi" value="${arc.inhibitor?'Inibidor':'Normal'}" readonly style="opacity:.5"></div>
+      <div class="pg"><label class="pl">Peso</label>
+        <input class="pi" type="number" min="1" value="${arc.weight}"
+          oninput="setArcProp('${id}','weight',+this.value)"></div>
+      <button class="pbtn danger" onclick="deleteEl('${id}','arc')">✕ Deletar Arco</button>`;
+  }
+}
+
+function setProp(id, type, prop, val){
+  const el = getEl(id);
+  if(el){ el[prop]=val; updateEnabled(); renderAll(); }
+}
+function setArcProp(id, prop, val){
+  const a = A.arcs.find(x=>x.id===id);
+  if(a){ a[prop]=val; renderAll(); }
+}
+function pickColor(placeId, color){
+  const p = A.places.find(x=>x.id===placeId);
+  if(!p) return;
+  const cur=(p.colorTokens||{})[color]||0;
+  const n=prompt(`Tokens cor ${color}:`,cur);
+  if(n===null) return;
+  if(!p.colorTokens) p.colorTokens={};
+  const v=parseInt(n)||0;
+  if(v<=0) delete p.colorTokens[color];
+  else p.colorTokens[color]=v;
+  p.tokens=Object.values(p.colorTokens).reduce((s,x)=>s+x,0);
+  updateEnabled(); renderAll(); showProps(placeId,'place');
+}
+function setColorTok(placeId, color, val){
+  const p=A.places.find(x=>x.id===placeId);
+  if(!p) return;
+  if(!p.colorTokens) p.colorTokens={};
+  const v=parseInt(val)||0;
+  if(v<=0) delete p.colorTokens[color];
+  else p.colorTokens[color]=v;
+  p.tokens=Object.values(p.colorTokens).reduce((s,x)=>s+x,0);
+  updateEnabled(); renderAll();
+}
+
+// ─────────────────────────────────────────────
+// CANVAS EVENTS
+// ─────────────────────────────────────────────
+svg.addEventListener('mousedown', e=>{
+  if(e.button===1){
+    e.preventDefault();
+    A.pan={on:true,mx0:e.clientX,my0:e.clientY,vx0:A.vp.x,vy0:A.vp.y,moved:false};
+    return;
+  }
+  if(e.button===0){
+    const onCanvas = e.target===svg || e.target===vp ||
+      e.target.id==='arc-layer' || e.target.id==='el-layer';
+    if(onCanvas && A.tool==='select'){
+      A.pan={on:true,mx0:e.clientX,my0:e.clientY,vx0:A.vp.x,vy0:A.vp.y,moved:false};
+    }
+  }
+});
+
+svg.addEventListener('click', e=>{
+  if(A.pan.moved) return;
+  const onCanvas = e.target===svg || e.target===vp ||
+    e.target.id==='arc-layer' || e.target.id==='el-layer';
+  if(!onCanvas) return;
+
+  const pt = svgPt(e.clientX, e.clientY);
+
+  if(A.tool==='place'){
+    const p=mkPlace(pt.x,pt.y);
+    A.places.push(p);
+    updateEnabled(); renderAll(); selectEl(p.id,'place');
+    toast('Lugar '+p.id+' criado');
+  } else if(A.tool==='transition'){
+    const t=mkTrans(pt.x,pt.y);
+    A.transitions.push(t);
+    updateEnabled(); renderAll(); selectEl(t.id,'transition');
+    toast('Transição '+t.id+' criada');
+  } else if(A.tool==='select'){
+    deselect();
+  } else if(A.tool==='arc'||A.tool==='inhibitor'){
+    cancelArcDraw();
+  }
+});
+
+svg.addEventListener('mousemove', e=>{
+  if(A.pan.on){
+    const dx=e.clientX-A.pan.mx0, dy=e.clientY-A.pan.my0;
+    if(Math.abs(dx)>2||Math.abs(dy)>2) A.pan.moved=true;
+    A.vp.x=A.pan.vx0+dx; A.vp.y=A.pan.vy0+dy;
+    applyVP(); return;
+  }
+  if(A.drag.on){
+    const dx=(e.clientX-A.drag.mx0)/A.vp.s, dy=(e.clientY-A.drag.my0)/A.vp.s;
+    const el=getEl(A.drag.id);
+    if(el){ el.x=A.drag.ex0+dx; el.y=A.drag.ey0+dy; renderAll(); }
+    return;
+  }
+  if(A.arcDraw.on){
+    const r=svg.getBoundingClientRect();
+    const tmp=document.getElementById('tmp-arc');
+    const src=getEl(A.arcDraw.srcId);
+    if(src){
+      const sx=src.x*A.vp.s+A.vp.x, sy=src.y*A.vp.s+A.vp.y;
+      tmp.setAttribute('x1',sx); tmp.setAttribute('y1',sy);
+      tmp.setAttribute('x2',e.clientX-r.left); tmp.setAttribute('y2',e.clientY-r.top);
+      tmp.setAttribute('opacity','1');
+    }
+  }
+});
+
+svg.addEventListener('mouseup', e=>{
+  A.pan.on=false; A.drag.on=false;
+});
+document.addEventListener('mouseup', ()=>{ A.pan.on=false; A.drag.on=false; });
+
+svg.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const r=svg.getBoundingClientRect();
+  const mx=e.clientX-r.left, my=e.clientY-r.top;
+  const delta=e.deltaY>0?0.88:1.12;
+  const ns=Math.max(0.15,Math.min(5, A.vp.s*delta));
+  A.vp.x=mx-(mx-A.vp.x)*(ns/A.vp.s);
+  A.vp.y=my-(my-A.vp.y)*(ns/A.vp.s);
+  A.vp.s=ns; applyVP();
+},{passive:false});
+
+svg.addEventListener('contextmenu', e=>{ e.preventDefault(); hideCtx(); });
+
+document.addEventListener('keydown', e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA') return;
+  const k=e.key.toLowerCase();
+  if(k==='v') setTool('select');
+  else if(k==='p') setTool('place');
+  else if(k==='t') setTool('transition');
+  else if(k==='a') setTool('arc');
+  else if(k==='i') setTool('inhibitor');
+  else if(k==='delete'||k==='backspace'){
+    if(A.sel) deleteEl(A.sel.id, A.sel.type);
+  } else if(k==='escape'){
+    if(A.arcDraw.on) cancelArcDraw();
+    else deselect();
+  } else if(e.key==='0' && (e.ctrlKey||e.metaKey)){
+    e.preventDefault(); centerView();
+  }
+});
+
+// ─────────────────────────────────────────────
+// ARC DRAWING
+// ─────────────────────────────────────────────
+function handleArcClick(id, type){
+  const inhibitor = A.tool==='inhibitor';
+  if(!A.arcDraw.on){
+    A.arcDraw={on:true, srcId:id, srcType:type};
+    document.getElementById('arc-hint').style.display='block';
+    return;
+  }
+  const {srcId, srcType}=A.arcDraw;
+  if(srcId===id){ cancelArcDraw(); return; }
+  if(srcType===type){
+    toast('Arco deve conectar lugar ↔ transição!',3000); cancelArcDraw(); return;
+  }
+  if(A.arcs.find(a=>a.source===srcId&&a.target===id)){
+    toast('Arco já existe!'); cancelArcDraw(); return;
+  }
+  const arc=mkArc(srcId,id,inhibitor);
+  A.arcs.push(arc);
+  cancelArcDraw();
+  updateEnabled(); renderAll();
+  toast('Arco '+arc.id+' criado');
+}
+
+function cancelArcDraw(){
+  A.arcDraw={on:false,srcId:null,srcType:null};
+  document.getElementById('tmp-arc').setAttribute('opacity','0');
+  document.getElementById('arc-hint').style.display='none';
+}
+
+// ─────────────────────────────────────────────
+// DELETE
+// ─────────────────────────────────────────────
+function deleteEl(id, type){
+  if(type==='place'){
+    A.places=A.places.filter(p=>p.id!==id);
+    A.arcs=A.arcs.filter(a=>a.source!==id&&a.target!==id);
+  } else if(type==='transition'){
+    A.transitions=A.transitions.filter(t=>t.id!==id);
+    A.arcs=A.arcs.filter(a=>a.source!==id&&a.target!==id);
+  } else {
+    A.arcs=A.arcs.filter(a=>a.id!==id);
+  }
+  if(A.sel&&A.sel.id===id) deselect();
+  else { updateEnabled(); renderAll(); }
+  toast('Elemento deletado');
+}
+
+function clearAll(){
+  if(!confirm('Limpar toda a rede?')) return;
+  A.places=[]; A.transitions=[]; A.arcs=[];
+  A.nid=1; stopSim(); deselect(); renderAll();
+  toast('Rede limpa');
+}
+
+// ─────────────────────────────────────────────
+// SIMULATION
+// ─────────────────────────────────────────────
+function updateEnabled(){
+  A.transitions.forEach(t=>{ t.enabled=isEnabled(t); });
+}
+
+function isEnabled(t){
+  const ins=A.arcs.filter(a=>a.target===t.id);
+  if(ins.length===0 && A.arcs.filter(a=>a.source===t.id).length===0) return false;
+  for(const arc of ins){
+    const p=A.places.find(x=>x.id===arc.source);
+    if(!p) return false;
+    if(arc.inhibitor){ if(p.tokens>=arc.weight) return false; }
+    else { if(p.tokens<arc.weight) return false; }
+  }
+  const outs=A.arcs.filter(a=>a.source===t.id);
+  for(const arc of outs){
+    const p=A.places.find(x=>x.id===arc.target);
+    if(!p) return false;
+    if(p.capacity>0 && p.tokens+arc.weight>p.capacity) return false;
+  }
+  return true;
+}
+
+function fireTrans(id, manual=false){
+  const t=A.transitions.find(x=>x.id===id);
+  if(!t) return;
+  if(!manual && !t.enabled) return;
+  if(manual && !isEnabled(t)){
+    // Try anyway but warn
+  }
+
+  const ins=A.arcs.filter(a=>a.target===id&&!a.inhibitor);
+  const outs=A.arcs.filter(a=>a.source===id);
+
+  ins.forEach(arc=>{
+    const p=A.places.find(x=>x.id===arc.source);
+    if(!p) return;
+    p.tokens=Math.max(0,p.tokens-arc.weight);
+    if(A.mode==='colored'){
+      let rem=arc.weight;
+      for(const c of Object.keys(p.colorTokens||{})){
+        const take=Math.min(p.colorTokens[c],rem);
+        p.colorTokens[c]-=take; rem-=take;
+        if(p.colorTokens[c]<=0) delete p.colorTokens[c];
+        if(rem<=0) break;
+      }
+    }
+  });
+
+  outs.forEach(arc=>{
+    const p=A.places.find(x=>x.id===arc.target);
+    if(!p) return;
+    p.tokens+=arc.weight;
+    if(A.mode==='colored'){
+      if(!p.colorTokens) p.colorTokens={};
+      const col=t.color||'#ffd700';
+      p.colorTokens[col]=(p.colorTokens[col]||0)+arc.weight;
+    }
+  });
+
+  A.sim.step++;
+  updateEnabled(); renderAll();
+  const en=A.transitions.filter(x=>x.enabled).length;
+  document.getElementById('sim-st').textContent=
+    `Passo ${A.sim.step} · ${t.name} disparou · ${en} habilitada(s)`;
+
+  if(A.sel?.id===id) showProps(id,'transition');
+  if(A.sel?.type==='place'){
+    const inp=document.getElementById('curtok-'+A.sel.id);
+    if(inp){ const pp=A.places.find(x=>x.id===A.sel.id); if(pp) inp.value=pp.tokens; }
+  }
+}
+
+function stepSim(){
+  const en=A.transitions.filter(t=>t.enabled);
+  if(en.length===0){ toast('Deadlock — nenhuma transição habilitada!',3500); stopSim(); return; }
+  fireTrans(en[Math.floor(Math.random()*en.length)].id);
+}
+
+function togglePlay(){
+  if(A.sim.on){ stopSim(); return; }
+  A.sim.on=true;
+  const btn=document.getElementById('playbtn');
+  btn.textContent='⏸ Pause'; btn.classList.remove('play'); btn.classList.add('stopb');
+  const tick=()=>{
+    const en=A.transitions.filter(t=>t.enabled);
+    if(en.length===0){ toast('Deadlock — simulação parou',3000); stopSim(); return; }
+    fireTrans(en[Math.floor(Math.random()*en.length)].id);
+    if(A.sim.on) A.sim.timer=setTimeout(tick, Math.max(100,2200-A.sim.speed));
+  };
+  A.sim.timer=setTimeout(tick, 100);
+}
+
+function stopSim(){
+  A.sim.on=false; clearTimeout(A.sim.timer);
+  const btn=document.getElementById('playbtn');
+  btn.textContent='▶ Play'; btn.classList.add('play'); btn.classList.remove('stopb');
+}
+
+function resetSim(){
+  stopSim(); A.sim.step=0;
+  A.places.forEach(p=>{
+    p.tokens=p.initialTokens;
+    p.colorTokens=p.initialTokens>0?{'#ffd700':p.initialTokens}:{};
+  });
+  updateEnabled(); renderAll();
+  document.getElementById('sim-st').textContent='Simulação resetada';
+}
+
+// ─────────────────────────────────────────────
+// ANALYSIS
+// ─────────────────────────────────────────────
+function analyzeNet(){
+  const res=[];
+  const np=A.places.length, nt=A.transitions.length, na=A.arcs.length;
+  res.push({s:'ok',l:`${np} lugares · ${nt} transições · ${na} arcos`});
+
+  // Connectivity
+  const disc=A.places.filter(p=>!A.arcs.some(a=>a.source===p.id||a.target===p.id));
+  const disct=A.transitions.filter(t=>!A.arcs.some(a=>a.source===t.id||a.target===t.id));
+  const disconnected=disc.length>0||disct.length>0;
+  res.push({s:disconnected?'warn':'ok',
+    l:disconnected?`${disc.length+disct.length} elemento(s) desconectado(s)`:'Rede conectada'});
+
+  // Current deadlock
+  const en=A.transitions.filter(t=>t.enabled);
+  res.push({s:en.length===0&&nt>0?'err':'ok',
+    l:en.length===0&&nt>0?'DEADLOCK na marcação atual':`${en.length} transição(ões) habilitada(s)`});
+
+  // Boundedness
+  const unb=A.places.filter(p=>p.capacity===0);
+  res.push({s:unb.length>0?'warn':'ok',
+    l:unb.length>0?`${unb.length} lugar(es) sem capacidade (potencialmente ilimitado)`:'Todos os lugares com capacidade definida'});
+
+  // Free-choice
+  const fc=checkFreeChoice();
+  res.push({s:fc?'ok':'warn', l:fc?'Livre-escolha: SIM':'Livre-escolha: NÃO (conflito estrutural)'});
+
+  // BFS reachability (limited)
+  const bfs=bfsCheck(60);
+  res.push({s:bfs.dl>0?'err':'ok',
+    l:bfs.dl>0?`BFS (${bfs.n} marcações): ${bfs.dl} deadlock(s) encontrado(s)`:`BFS (${bfs.n} marcações): sem deadlock`});
+
+  // Output transitions without input (source transitions)
+  const srct=A.transitions.filter(t=>!A.arcs.some(a=>a.target===t.id));
+  if(srct.length>0) res.push({s:'warn',l:`Transições sem entrada: ${srct.map(t=>t.name).join(', ')}`});
+
+  // Sink places (no output arcs)
+  const snkp=A.places.filter(p=>!A.arcs.some(a=>a.source===p.id));
+  if(snkp.length>0) res.push({s:'warn',l:`Lugares sumidouro (sem saída): ${snkp.map(p=>p.name).join(', ')}`});
+
+  document.getElementById('ares').innerHTML=res.map(r=>`
+    <div class="ares"><div class="adot ${r.s==='ok'?'aok':r.s==='warn'?'awn':'aer'}"></div><span>${r.l}</span></div>
+  `).join('');
+}
+
+function checkFreeChoice(){
+  for(const p of A.places){
+    const outs=A.arcs.filter(a=>a.source===p.id&&!a.inhibitor);
+    if(outs.length>1){
+      for(const arc of outs){
+        if(A.arcs.filter(a=>a.target===arc.target&&!a.inhibitor).length>1) return false;
+      }
+    }
+  }
+  return true;
+}
+
+function bfsCheck(limit){
+  if(A.places.length===0) return {n:0,dl:0};
+  const m0=A.places.map(p=>p.tokens);
+  const Q=[m0], V=new Set([m0.join(',')]);
+  let dl=0;
+  while(Q.length>0 && V.size<=limit){
+    const m=Q.shift();
+    const enHere=A.transitions.filter(t=>{
+      const ins=A.arcs.filter(a=>a.target===t.id);
+      if(ins.length===0) return false;
+      return ins.every(arc=>{
+        const idx=A.places.findIndex(p=>p.id===arc.source);
+        if(idx<0) return false;
+        return arc.inhibitor ? m[idx]<arc.weight : m[idx]>=arc.weight;
+      });
+    });
+    if(enHere.length===0 && A.transitions.length>0){ dl++; continue; }
+    for(const t of enHere){
+      const nm=[...m];
+      A.arcs.filter(a=>a.target===t.id&&!a.inhibitor).forEach(arc=>{
+        const idx=A.places.findIndex(p=>p.id===arc.source);
+        if(idx>=0) nm[idx]-=arc.weight;
+      });
+      A.arcs.filter(a=>a.source===t.id).forEach(arc=>{
+        const idx=A.places.findIndex(p=>p.id===arc.target);
+        if(idx>=0) nm[idx]+=arc.weight;
+      });
+      const key=nm.join(',');
+      if(!V.has(key)){ V.add(key); Q.push(nm); }
+    }
+  }
+  return {n:V.size, dl};
+}
+
+// ─────────────────────────────────────────────
+// CODE GENERATION
+// ─────────────────────────────────────────────
+function setCodeTab(tab){
+  A.codeTab=tab;
+  document.getElementById('tab-st').classList.toggle('active',tab==='st');
+  document.getElementById('tab-lad').classList.toggle('active',tab==='ladder');
+}
+
+function genCode(){
+  const target=document.getElementById('plc-tgt').value;
+  const code=A.codeTab==='st' ? genST(target) : genLadder(target);
+  document.getElementById('cout').textContent=code;
+  toast('Código gerado!');
+}
+
+function copyCode(){
+  const code=document.getElementById('cout').textContent;
+  navigator.clipboard.writeText(code).then(()=>toast('Copiado para a área de transferência!'));
+}
+
+function sname(n){ return n.replace(/[^a-zA-Z0-9_]/g,'_').replace(/^(\d)/,'_$1'); }
+
+// ── Structured Text ──
+function genST(target){
+  const now=new Date().toLocaleString('pt-BR');
+  const isSiem=target==='siemens';
+  let o='';
+  o+='(* ============================================================ *)\n';
+  o+=`(* Petri Net → Structured Text — ${now} *)\n`;
+  o+=`(* Plataforma: ${target.toUpperCase()} | Modo: ${A.mode==='colored'?'Colorido':'Clássico'} *)\n`;
+  o+='(* ============================================================ *)\n\n';
+
+  if(isSiem) o+='FUNCTION_BLOCK "PetriNet"\n';
+  else o+='FUNCTION_BLOCK PetriNet\n';
+
+  o+='VAR_INPUT\n    Enable : BOOL := TRUE;\nEND_VAR\n\n';
+  o+='VAR\n';
+
+  // Place variables
+  A.places.forEach(p=>{
+    const vn=sname(p.name);
+    o+=`    ${vn} : INT := ${p.initialTokens};`;
+    if(p.capacity>0) o+=` (* K=${p.capacity} *)`;
+    o+='\n';
+  });
+  o+='\n';
+
+  // Transition fire flags
+  A.transitions.forEach(t=>{
+    o+=`    ${sname(t.name)}_Fire : BOOL;\n`;
+  });
+  o+='END_VAR\n\n';
+
+  // Main
+  o+='(* ── CORPO PRINCIPAL ── *)\n';
+  o+='IF NOT Enable THEN\n    RETURN;\nEND_IF\n\n';
+
+  A.transitions.forEach(t=>{
+    const tn=sname(t.name);
+    const ins=A.arcs.filter(a=>a.target===t.id&&!a.inhibitor);
+    const inh=A.arcs.filter(a=>a.target===t.id&&a.inhibitor);
+    const outs=A.arcs.filter(a=>a.source===t.id);
+
+    o+=`(* ── Transição: ${t.name} ── *)\n`;
+
+    // Build enable condition
+    const conds=[];
+    ins.forEach(arc=>{
+      const p=A.places.find(x=>x.id===arc.source);
+      if(p) conds.push(`${sname(p.name)} >= ${arc.weight}`);
+    });
+    inh.forEach(arc=>{
+      const p=A.places.find(x=>x.id===arc.source);
+      if(p) conds.push(`${sname(p.name)} < ${arc.weight}  (* inibidor *)`);
+    });
+    outs.forEach(arc=>{
+      const p=A.places.find(x=>x.id===arc.target);
+      if(p&&p.capacity>0) conds.push(`(${sname(p.name)} + ${arc.weight}) <= ${p.capacity}`);
+    });
+    if(t.guard&&t.guard.trim()) conds.push(`(* guarda: *) (${t.guard.trim()})`);
+
+    if(conds.length===0){
+      o+=`${tn}_Fire := FALSE; (* sem entradas definidas *)\n\n`;
+    } else {
+      o+=`${tn}_Fire :=\n    ${conds.join(' AND\n    ')};\n\n`;
+      o+=`IF ${tn}_Fire THEN\n`;
+      ins.forEach(arc=>{
+        const p=A.places.find(x=>x.id===arc.source);
+        if(p) o+=`    ${sname(p.name)} := ${sname(p.name)} - ${arc.weight};\n`;
+      });
+      outs.forEach(arc=>{
+        const p=A.places.find(x=>x.id===arc.target);
+        if(p) o+=`    ${sname(p.name)} := ${sname(p.name)} + ${arc.weight};\n`;
+      });
+      if(t.action&&t.action.trim()){
+        o+=`    (* Ação customizada: *)\n`;
+        t.action.trim().split('\n').forEach(ln=>{ o+=`    ${ln}\n`; });
+      }
+      o+=`END_IF\n\n`;
+    }
+  });
+
+  o+='END_FUNCTION_BLOCK\n';
+
+  if(target==='codesys'){
+    o+='\n(* ── Instância CODESYS ── *)\n';
+    o+='PROGRAM PLC_PRG\nVAR\n    net : PetriNet;\nEND_VAR\n\nnet();\n';
+  } else if(isSiem){
+    o+='\n(* ── Instância TIA Portal ── *)\n';
+    o+='// DB: "PetriNet_DB" tipo "PetriNet"\n// Chamar: "PetriNet_DB"(Enable:=TRUE);\n';
+  }
+
+  return o;
+}
+
+// ── Ladder ──
+function genLadder(target){
+  const now=new Date().toLocaleString('pt-BR');
+  let o='';
+  o+='(* ============================================================ *)\n';
+  o+=`(* Petri Net → Ladder (LAD) — ${now} *)\n`;
+  o+=`(* Plataforma: ${target.toUpperCase()} *)\n`;
+  o+='(* Importe cada rung no ambiente LAD da sua ferramenta.         *)\n';
+  o+='(* ============================================================ *)\n\n';
+
+  // Variables
+  o+='(* ── VARIÁVEIS ── *)\n(*\n';
+  A.places.forEach(p=>{
+    o+=`  ${sname(p.name)} : INT := ${p.initialTokens};`;
+    if(p.capacity>0) o+=` (* K=${p.capacity} *)`;
+    o+='\n';
+  });
+  A.transitions.forEach(t=>{
+    o+=`  ${sname(t.name)}_FIRE : BOOL;\n`;
+  });
+  o+='*)\n\n';
+
+  A.transitions.forEach((t,i)=>{
+    const tn=sname(t.name);
+    const ins=A.arcs.filter(a=>a.target===t.id&&!a.inhibitor);
+    const inh=A.arcs.filter(a=>a.target===t.id&&a.inhibitor);
+    const outs=A.arcs.filter(a=>a.source===t.id);
+    const base=i*10+1;
+
+    o+=`(* ══════════════════════════════════ *)\n`;
+    o+=`(* TRANSIÇÃO ${t.name}               *)\n`;
+    o+=`(* ══════════════════════════════════ *)\n\n`;
+
+    // Rung: enable condition
+    o+=`(* Rung ${base}: Habilitar ${t.name} *)\n`;
+    const contacts=[];
+    ins.forEach(arc=>{
+      const p=A.places.find(x=>x.id===arc.source);
+      if(p) contacts.push(`GEQ(${sname(p.name)},${arc.weight})`);
+    });
+    inh.forEach(arc=>{
+      const p=A.places.find(x=>x.id===arc.source);
+      if(p) contacts.push(`LES(${sname(p.name)},${arc.weight})(*inib*)`);
+    });
+    if(t.guard&&t.guard.trim()) contacts.push(`[${t.guard.substring(0,18)}]`);
+
+    if(contacts.length===0){
+      o+=`|---[ALWAYS]-------------------------------------------( ${tn}_FIRE )---|\n\n`;
+    } else {
+      const row=contacts.map(c=>`--[${c}]--`).join('');
+      o+=`|${row}--------( ${tn}_FIRE )---|\n\n`;
+    }
+
+    // Rungs: consume tokens
+    ins.forEach((arc,j)=>{
+      const p=A.places.find(x=>x.id===arc.source);
+      if(!p) return;
+      const pn=sname(p.name);
+      o+=`(* Rung ${base+1+j}: consumir ${arc.weight} token(s) de ${p.name} *)\n`;
+      o+=`|---[${tn}_FIRE]---SUB(${pn}, ${arc.weight}, ${pn})---|\n\n`;
+    });
+
+    // Rungs: produce tokens
+    outs.forEach((arc,j)=>{
+      const p=A.places.find(x=>x.id===arc.target);
+      if(!p) return;
+      const pn=sname(p.name);
+      o+=`(* Rung ${base+4+j}: produzir ${arc.weight} token(s) em ${p.name} *)\n`;
+      o+=`|---[${tn}_FIRE]---ADD(${pn}, ${arc.weight}, ${pn})---|\n\n`;
+    });
+
+    // Action rung
+    if(t.action&&t.action.trim()){
+      o+=`(* Rung ${base+8}: ação customizada de ${t.name} *)\n`;
+      o+=`(* ${t.action.replace(/\n/g,' | ')} *)\n`;
+      o+=`|---[${tn}_FIRE]---(${tn}_ACT)---|\n\n`;
+    }
+  });
+
+  o+='(* ── FIM DO PROGRAMA LADDER ── *)\n';
+  return o;
+}
+
+// ─────────────────────────────────────────────
+// SAVE / LOAD / EXPORT
+// ─────────────────────────────────────────────
+function saveNet(){
+  const data={version:2,mode:A.mode,places:A.places,
+    transitions:A.transitions,arcs:A.arcs,nid:A.nid,vp:A.vp};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='petri_net.json'; a.click();
+  URL.revokeObjectURL(url); toast('Rede salva como JSON');
+}
+
+function loadFile(e){
+  const file=e.target.files[0]; if(!file) return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const d=JSON.parse(ev.target.result);
+      A.places=d.places||[]; A.transitions=d.transitions||[];
+      A.arcs=d.arcs||[]; A.nid=d.nid||1; A.mode=d.mode||'classic';
+      if(d.vp) A.vp=d.vp;
+      document.getElementById('btn-cls').classList.toggle('active',A.mode==='classic');
+      document.getElementById('btn-col').classList.toggle('active',A.mode==='colored');
+      applyVP(); updateEnabled(); renderAll(); deselect();
+      toast('Rede carregada!');
+    }catch(err){ toast('Erro ao carregar: '+err.message,4000); }
+  };
+  r.readAsText(file);
+  e.target.value='';
+}
+
+function exportSVG(){
+  const el=document.getElementById('svg');
+  const s=new XMLSerializer();
+  const str=s.serializeToString(el)
+    .replace('<svg','<svg style="background:#1a1a2e"');
+  const blob=new Blob([str],{type:'image/svg+xml'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='petri_net.svg'; a.click();
+  URL.revokeObjectURL(url); toast('SVG exportado');
+}
+
+function exportPNG(){
+  const el=document.getElementById('svg');
+  const r=el.getBoundingClientRect();
+  const s=new XMLSerializer();
+  const str=s.serializeToString(el);
+  const img=new Image();
+  const blob=new Blob([str],{type:'image/svg+xml'});
+  const url=URL.createObjectURL(blob);
+  img.onload=()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=r.width*2; canvas.height=r.height*2;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#1a1a2e'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.scale(2,2); ctx.drawImage(img,0,0);
+    URL.revokeObjectURL(url);
+    canvas.toBlob(b=>{
+      const u=URL.createObjectURL(b);
+      const a=document.createElement('a');
+      a.href=u; a.download='petri_net.png'; a.click();
+      URL.revokeObjectURL(u);
+    });
+    toast('PNG exportado');
+  };
+  img.src=url;
+}
+
+// ─────────────────────────────────────────────
+// CONTEXT MENU
+// ─────────────────────────────────────────────
+function showCtx(e,id,type){
+  A.ctx={id,type};
+  const m=document.getElementById('ctxm');
+  const addT=document.getElementById('cx-add');
+  const remT=document.getElementById('cx-rem');
+  const sep1=document.getElementById('cx-s1');
+  const fire=document.getElementById('cx-fire');
+  addT.style.display=type==='place'?'':'none';
+  remT.style.display=type==='place'?'':'none';
+  sep1.style.display=type==='transition'?'':'none';
+  fire.style.display=type==='transition'?'':'none';
+  m.style.display='block';
+  m.style.left=e.clientX+'px'; m.style.top=e.clientY+'px';
+}
+function hideCtx(){ document.getElementById('ctxm').style.display='none'; }
+function cxAddTok(){
+  const p=A.places.find(x=>x.id===A.ctx.id);
+  if(p&&(p.capacity===0||p.tokens<p.capacity)){
+    p.tokens++;
+    if(A.mode==='colored'){
+      if(!p.colorTokens)p.colorTokens={};
+      p.colorTokens['#ffd700']=(p.colorTokens['#ffd700']||0)+1;
+    }
+    updateEnabled(); renderAll();
+    if(A.sel?.id===p.id) showProps(p.id,'place');
+  }
+  hideCtx();
+}
+function cxRemTok(){
+  const p=A.places.find(x=>x.id===A.ctx.id);
+  if(p&&p.tokens>0){
+    p.tokens--;
+    if(A.mode==='colored'){
+      const keys=Object.keys(p.colorTokens||{});
+      if(keys.length>0){
+        const last=keys[keys.length-1];
+        p.colorTokens[last]--;
+        if(p.colorTokens[last]<=0) delete p.colorTokens[last];
+      }
+    }
+    updateEnabled(); renderAll();
+  }
+  hideCtx();
+}
+function cxFire(){ fireTrans(A.ctx.id,true); hideCtx(); }
+function cxDel(){ deleteEl(A.ctx.id,A.ctx.type); hideCtx(); }
+
+document.addEventListener('click',e=>{
+  if(!document.getElementById('ctxm').contains(e.target)) hideCtx();
+});
+
+// ─────────────────────────────────────────────
+// INIT: EXAMPLE NET
+// ─────────────────────────────────────────────
+function centerView(){
+  const r=document.getElementById('cvwrap').getBoundingClientRect();
+  A.vp.x=r.width/2-350; A.vp.y=r.height/2-160; A.vp.s=1;
+  applyVP();
+}
+
+function loadExample(){
+  A.nid=1;
+  // Classic producer-consumer / state machine example
+  const idle  = mkPlace(150,200); idle.name='Idle';   idle.tokens=1; idle.initialTokens=1;
+  const buf   = mkPlace(370,110); buf.name='Buffer';  buf.capacity=3;
+  const proc  = mkPlace(590,200); proc.name='Proc';
+  const done  = mkPlace(370,295); done.name='Done';
+
+  const tStart  = mkTrans(255,155); tStart.name='Start';  tStart.guard=''; tStart.action='output1 := TRUE;';
+  const tProc   = mkTrans(475,155); tProc.name='Process'; tProc.guard='';  tProc.action='';
+  const tFinish = mkTrans(475,250); tFinish.name='Finish'; tFinish.guard=''; tFinish.action='output1 := FALSE;';
+  const tReset  = mkTrans(255,250); tReset.name='Reset';
+
+  A.places=[idle,buf,proc,done];
+  A.transitions=[tStart,tProc,tFinish,tReset];
+
+  A.arcs=[
+    mkArc(idle.id,   tStart.id),
+    mkArc(tStart.id, buf.id),
+    mkArc(buf.id,    tProc.id),
+    mkArc(tProc.id,  proc.id),
+    mkArc(proc.id,   tFinish.id),
+    mkArc(tFinish.id,done.id),
+    mkArc(done.id,   tReset.id),
+    mkArc(tReset.id, idle.id),
+  ];
+
+  updateEnabled(); renderAll();
+}
+
+centerView();
+loadExample();
+</script>
+</body>
+</html>
